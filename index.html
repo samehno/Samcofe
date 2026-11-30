@@ -1,0 +1,242 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حسابات الكافي</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:15px;
+ font-family:Arial,sans-serif;
+ background:#fff7f0;color:#292929;
+}
+h2{text-align:center;color:#e87924;margin:12px}
+.card{
+ background:white;padding:15px;margin:12px 0;
+ border-radius:14px;
+ box-shadow:0 2px 9px #00000012;
+}
+label{display:block;margin:12px 0 6px;font-weight:bold}
+input{
+ width:100%;padding:12px;border:1px solid #ddd;
+ border-radius:9px;font-size:17px;
+}
+button{
+ border:0;border-radius:9px;padding:10px;
+ font-size:14px;font-weight:bold;cursor:pointer;
+}
+.orange{background:#ed812b;color:white}
+.dark{background:#444;color:white}
+.red{background:#c83d32;color:white}
+.small{padding:7px 10px;font-size:12px}
+.result{
+ text-align:center;background:#fff0e3;
+ padding:12px;border-radius:10px;margin-top:12px;
+}
+.amount{font-size:25px;color:#e87924;font-weight:bold}
+.invoice{
+ border:1px solid #eee;border-radius:10px;
+ padding:12px;margin:10px 0;background:#fff;
+}
+.invoice h3{margin:0 0 8px;color:#e87924}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.actions button{flex:1}
+.muted{color:#777;font-size:13px}
+</style>
+</head>
+<body>
+
+<h2>🧡 حسابات الكافي</h2>
+
+<div class="card">
+ <label>التاريخ</label>
+ <input type="date" id="date">
+
+ <label>شغل اليوم (شيكل)</label>
+ <input type="number" id="work" placeholder="أدخل قيمة الشغل">
+
+ <label>المشتريات (شيكل)</label>
+ <input type="number" id="buy" placeholder="أدخل قيمة المشتريات">
+
+ <div class="result">
+  <div>صافي اليوم</div>
+  <div class="amount" id="net">0 ₪</div>
+  <button class="orange small" onclick="calculate()">احسب الصافي</button>
+ </div>
+
+ <div class="actions">
+  <button class="orange" onclick="save()">💾 حفظ الفاتورة</button>
+  <button class="dark" onclick="clearForm()">مسح الحقول</button>
+ </div>
+</div>
+
+<div class="card">
+ <h3>📒 الفواتير السابقة</h3>
+ <div class="actions">
+  <button class="orange small" onclick="shareAll()">إرسال كل الفواتير واتساب</button>
+ </div>
+ <div id="history"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let invoices=JSON.parse(localStorage.getItem("cafeInvoices")||"[]");
+
+$("date").value=new Date().toISOString().slice(0,10);
+
+function money(n){
+ return Number(n||0).toLocaleString("en-US")+" ₪";
+}
+
+function calculate(){
+ let w=Number($("work").value)||0;
+ let b=Number($("buy").value)||0;
+ $("net").textContent=money(w-b);
+}
+
+$("work").addEventListener("input",calculate);
+$("buy").addEventListener("input",calculate);
+
+function save(){
+ let date=$("date").value;
+ let work=Number($("work").value);
+ let buy=Number($("buy").value);
+
+ if(!date){
+  alert("اختر التاريخ");
+  return;
+ }
+ if($("work").value===""||$("buy").value===""){
+  alert("أدخل الشغل والمشتريات");
+  return;
+ }
+
+ let invoice={
+  id:Date.now(),
+  date:date,
+  work:work,
+  buy:buy,
+  net:work-buy
+ };
+
+ invoices.unshift(invoice);
+ localStorage.setItem("cafeInvoices",JSON.stringify(invoices));
+ render();
+ alert("تم حفظ الفاتورة بنجاح");
+}
+
+function share(id){
+ let x=invoices.find(v=>v.id===id);
+ if(!x)return;
+
+ let msg=
+ "🧡 حسابات الكافي\n"+
+ "التاريخ: "+x.date+"\n"+
+ "الشغل: "+money(x.work)+"\n"+
+ "المشتريات: "+money(x.buy)+"\n"+
+ "ــــــــــــــــــ\n"+
+ "صافي اليوم: "+money(x.net);
+
+ window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank");
+}
+
+function shareAll(){
+ if(!invoices.length){
+  alert("لا توجد فواتير");
+  return;
+ }
+
+ let msg="🧡 فواتير الكافي\n\n";
+ invoices.forEach((x,i)=>{
+  msg+=(i+1+" - "+x.date+"\n");
+  msg+="الشغل: "+money(x.work)+"\n";
+  msg+="المشتريات: "+money(x.buy)+"\n";
+  msg+="الصافي: "+money(x.net)+"\n";
+  msg+="ــــــــــــــــــ\n";
+ });
+
+ window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank");
+}
+
+function removeInvoice(id){
+ if(!confirm("هل تريد حذف هذه الفاتورة؟"))return;
+ invoices=invoices.filter(x=>x.id!==id);
+ localStorage.setItem("cafeInvoices",JSON.stringify(invoices));
+ render();
+}
+
+function loadInvoice(id){
+ let x=invoices.find(v=>v.id===id);
+ if(!x)return;
+ $("date").value=x.date;
+ $("work").value=x.work;
+ $("buy").value=x.buy;
+ calculate();
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function clearForm(){
+ $("work").value="";
+ $("buy").value="";
+ $("date").value=new Date().toISOString().slice(0,10);
+ calculate();
+}
+
+function render(){
+ let box=$("history");
+ if(!invoices.length){
+  box.innerHTML='<p class="muted">لا توجد فواتير محفوظة حتى الآن</p>';
+  return;
+ }
+
+ box.innerHTML="";
+ invoices.forEach(x=>{
+  let div=document.createElement("div");
+  div.className="invoice";
+
+  let title=document.createElement("h3");
+  title.textContent="فاتورة "+x.date;
+
+  let details=document.createElement("div");
+  details.textContent=
+   "الشغل: "+money(x.work)+
+   " | المشتريات: "+money(x.buy);
+
+  let net=document.createElement("p");
+  net.innerHTML="<b>صافي اليوم: </b>";
+  let amount=document.createElement("b");
+  amount.style.color="#e87924";
+  amount.textContent=money(x.net);
+  net.appendChild(amount);
+
+  let actions=document.createElement("div");
+  actions.className="actions";
+
+  let send=document.createElement("button");
+  send.className="orange small";
+  send.textContent="📲 واتساب";
+  send.onclick=()=>share(x.id);
+
+  let edit=document.createElement("button");
+  edit.className="dark small";
+  edit.textContent="تعديل";
+  edit.onclick=()=>loadInvoice(x.id);
+
+  let del=document.createElement("button");
+  del.className="red small";
+  del.textContent="حذف";
+  del.onclick=()=>removeInvoice(x.id);
+
+  actions.append(send,edit,del);
+  div.append(title,details,net,actions);
+  box.appendChild(div);
+ });
+}
+
+render();
+calculate();
+</script>
+</body>
+</html>
